@@ -16,6 +16,7 @@ import Grids from "./pages/Grids";
 import RiskBands from "./pages/RiskBands";
 import EvaluationConsole from "./pages/EvaluationConsole";
 import BulkEvaluation from "./pages/BulkEvaluation";
+import DynamicFields from "./pages/DynamicFields";
 import AuditLogs from "./pages/AuditLogs";
 import Products from "./pages/Products";
 import UserManagement from "./pages/UserManagement";
@@ -159,6 +160,14 @@ const AppRoutes = () => {
         element={
           <ProtectedRoute>
             <Layout><BulkEvaluation /></Layout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/dynamic-fields"
+        element={
+          <ProtectedRoute>
+            <Layout><DynamicFields /></Layout>
           </ProtectedRoute>
         }
       />

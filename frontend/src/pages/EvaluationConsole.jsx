@@ -56,6 +56,55 @@ const Section = memo(({ title, children, isOpen, onToggle }) => {
 
 Section.displayName = 'Section';
 
+const Field = memo(({ label, children, span = 1 }) => {
+  const colClass = span === 2 ? 'col-span-2' : span === 3 ? 'col-span-3' : 'col-span-1';
+  return (
+    <div className={colClass}>
+      <label className="text-slate-600 text-sm">{label}</label>
+      {children}
+    </div>
+  );
+});
+
+Field.displayName = 'Field';
+
+// ? Text Input
+const DynamicInput = memo(({ name, value, onChange, readOnly, type, placeholder, min, max, step, }) => {
+  return (
+    <Input
+      className="mt-1.5"
+      type={type}
+      name={name}
+      value={value ?? ""}
+      onChange={onChange}
+      readOnly={readOnly}
+      placeholder={placeholder}
+      min={min}
+      max={max}
+      step={step}
+    />
+  )
+});
+
+DynamicInput.displayName = 'DynamicInput';
+
+const CheckboxInput = memo(({ name, checked, onChange, label }) => {
+  return (
+    <div className="flex items-center gap-3">
+      <Switch
+        id={name}
+        checked={checked}
+        onCheckedChange={(val) =>
+          onChange({ target: { name, checked: !!val, type: "checkbox" } })
+        }
+      />
+      <Label htmlFor={name} className="text-slate-600 text-sm cursor-pointer">{label}</Label>
+    </div>
+  )
+});
+
+CheckboxInput.displayName = 'CheckboxInput';
+
 // Initial proposal state factory
 const getEmptyProposal = () => ({
   proposal_id: `PROP-${Date.now()}`,
@@ -79,6 +128,7 @@ const getEmptyProposal = () => ({
   existing_coverage: '',
   ape: '',
   has_term_rider: false,
+  environment: false,
   height: '',
   weight: '',
   bmi: '',
@@ -129,9 +179,12 @@ const getEmptyProposal = () => ({
   is_ailment_ongoing: false,
 });
 
+
+
 // ============ MAIN COMPONENT ============
 const EvaluationConsole = () => {
   const [evaluating, setEvaluating] = useState(false);
+  const [form, setForm] = useState({});
   const [result, setResult] = useState(null);
   const [products, setProducts] = useState([]);
   const [traceExpanded, setTraceExpanded] = useState({});
@@ -150,6 +203,18 @@ const EvaluationConsole = () => {
       }
     }
   }, [proposal.height, proposal.weight, proposal.bmi]);
+
+  const ENV = {
+    PROD: "PROD",
+    UAT: "UAT",
+  };
+
+  const getEnvironment = (isProd) =>
+    isProd === true ? ENV.PROD : ENV.UAT;
+
+  const handleChange = useCallback((name, value) => {
+    setForm((f) => ({ ...f, [name]: value }))
+  }, []);
 
   useEffect(() => {
     fetchProducts();
@@ -171,6 +236,22 @@ const EvaluationConsole = () => {
       const response = await getDynamicFields();
       const data = response.data;
       setExtraFields(data);
+      
+      const initialForm = {};
+
+      data.forEach((field) => {
+        switch (field.type) {
+          case "checkbox":
+            initialForm[field.slot] = false;
+            break;
+
+          default:
+            initialForm[field.slot] = "";
+        }
+      });
+
+      setForm(initialForm);
+
     } catch (error) {
       console.error('Failed to fetch dynamic field:', error);
       toast.error('Failed to load dynamic field');
@@ -336,6 +417,21 @@ const EvaluationConsole = () => {
       if (!proposal.ailment_duration_years) errors.push('Ailment duration is required for medical history');
     }
 
+    extraFields.forEach((field) => {
+      if (field.is_required) {
+        const value = form[field.slot];
+
+        const isEmpty =
+          value === undefined ||
+          value === null ||
+          value === "";
+
+        if (isEmpty) {
+          errors.push(`${field.label} is required in Additional Information Section`);
+        }
+      }
+    });
+
     return errors;
   };
 
@@ -424,6 +520,8 @@ const EvaluationConsole = () => {
         hard_liquor_quantity: 0,
         beer_quantity: 0,
         wine_quantity: 0,
+        extra_fields: { ...form },
+        environment: getEnvironment(proposal.environment)
       };
 
       const response = await evaluateProposal(proposalData);
@@ -546,10 +644,20 @@ const EvaluationConsole = () => {
             <Card className="border-slate-200 shadow-sm">
               <CardHeader className="flex flex-row items-center justify-between border-b border-slate-100 bg-white">
                 <CardTitle className="text-lg font-semibold text-slate-800">Proposal Data</CardTitle>
-                <Button variant="outline" size="sm" onClick={handleReset} data-testid="reset-btn" className="text-slate-600">
-                  <RotateCcw className="w-4 h-4 mr-2" />
-                  Reset
-                </Button>
+                <span className='flex items-center'>
+                  <Button variant="outline" size="sm" onClick={handleReset} data-testid="reset-btn" className="text-slate-600">
+                    <RotateCcw className="w-4 h-4 mr-2" />
+                    Reset
+                  </Button>
+                  <Label htmlFor="prod-switch" className="text-slate-600 ml-2 center text-sm cursor-pointer">Prod</Label>
+                  <Switch
+                    id="production-switch"
+                    checked={proposal.environment}
+                    className="ml-2"
+                    onCheckedChange={(checked) => handleFieldChange('environment', checked)}
+                    data-testid="prod-switch"
+                  />
+                </span>
               </CardHeader>
               <CardContent className="p-5 space-y-2 bg-slate-50/50">
 
@@ -1684,64 +1792,97 @@ const EvaluationConsole = () => {
                 </Section>
 
                 {/* // ================= SECTION 11 ================= */}
-                <Section title="11 · Additional Information">
-                  {extraFields
-                    .sort((a, b) => a.display_order - b.display_order)
-                    .map((field) => {
-                      const isRequired = field.is_required;
-
-                      switch (field.type) {
-                        case "text":
-                          return (
-                            <Field key={field.id} label={`${field.label}${isRequired ? " *" : ""}`}>
-                              <TextInput
-                                name={field.slot}
-                                value={form[field.slot] || ""}
-                                onChange={handleChange}
-                                placeholder={`Enter ${field.label}`}
-                              />
-                            </Field>
-                          );
-
-                        case "checkbox":
-                          return (
-                            <Field key={field.id} label={`${field.label}${isRequired ? " *" : ""}`}>
-                              <div className="pt-1">
-                                <CheckboxInput
+                <Section title="11 · Additional Information"
+                  isOpen={openSections.includes("section11")}
+                  onToggle={() => toggleSection("section11")}
+                >
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {extraFields
+                      .sort((a, b) => a.display_order - b.display_order)
+                      .map((field) => {
+                        const isRequired = field.is_required;
+                        switch (field.type) {
+                          case "text":
+                            return (
+                              <Field key={field.id} label={
+                                <>
+                                  {field.label}
+                                  {isRequired && <span className="text-red-500"> *</span>}
+                                </>
+                              }>
+                                <DynamicInput
                                   name={field.slot}
-                                  checked={!!form[field.slot]}
-                                  onChange={handleChange}
-                                  label={field.label}
+                                  type="text"
+                                  value={form[field.slot] || ""}
+                                  onChange={(e) => handleChange(e.target.name, e.target.value)}
+                                  placeholder={`Enter ${field.label}`}
                                 />
-                              </div>
-                            </Field>
-                          );
+                              </Field>
+                            );
 
-                        case "select":
-                          const options = field.options ? JSON.parse(field.options) : [];
+                          case "number":
+                            return (
+                              <Field key={field.id} label={
+                                <>
+                                  {field.label}
+                                  {isRequired && <span className="text-red-500"> *</span>}
+                                </>
+                              }>
+                                <DynamicInput
+                                  type="number"
+                                  name={field.slot}
+                                  value={form[field.slot] || ""}
+                                  onChange={(e) => handleChange(e.target.name, e.target.value)}
+                                  placeholder={`Enter ${field.label}`}
+                                />
+                              </Field>
+                            );
 
-                          return (
-                            <Field key={field.id} label={`${field.label}${isRequired ? " *" : ""}`}>
-                              <select
-                                name={field.slot}
-                                value={form[field.slot] || ""}
-                                onChange={handleChange}
-                                className="form-select"
-                              >
-                                <option value="">Select {field.label}</option>
-                                {options.map((opt, index) => (
-                                  <option key={index} value={opt}>
-                                    {opt}
-                                  </option>
-                                ))}
-                              </select>
-                            </Field>
-                          );
+                          case "checkbox":
+                            return (
+                                  <CheckboxInput
+                                    key={field.id}
+                                    name={field.slot}
+                                    checked={!!form[field.slot]}
+                                    onChange={(e) => handleChange(e.target.name, e.target.checked)}
+                                    label={field.label}
+                                  />
+                            );
 
-                        default:
-                          return null;
-                      }
-                    })}
+                          case "select":
+                            const options = field.options ? JSON.parse(field.options) : [];
+
+                            return (
+                              <Field key={field.id} label={
+                                <>
+                                  {field.label}
+                                  {isRequired && <span className="text-red-500"> *</span>}
+                                </>
+                              }>
+                                <Select
+                                  value={form[field.slot] || ""}
+                                  onValueChange={(value) => handleChange(field.slot, value)}
+                                >
+                                  <SelectTrigger className="mt-1.5" data-testid="gender-select">
+                                    <SelectValue placeholder={`Select ${field.label}`}/>
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {options.map((opt, index) => (
+                                      <SelectItem key={index} value={opt}>
+                                        {opt}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                  
+                                </Select>
+                              </Field>
+                            );
+
+                          default:
+                            return null;
+                        }
+                      })}
+                  </div>
                 </Section>
 
                 {/* Evaluate Button */}

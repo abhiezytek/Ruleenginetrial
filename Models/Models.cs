@@ -90,6 +90,8 @@ public class Rule
 
     public string UpdatedAt { get; set; } = DateTime.UtcNow.ToString("o");
 
+    public string Environment { get; set; } = "UAT";
+
     // Navigation helpers
     [NotMapped]
     public ConditionGroup ConditionGroup
@@ -539,7 +541,8 @@ public class ProposalData
     public int? HardLiquorQuantity { get; set; } // ml per week
     public double? BeerQuantity { get; set; } // cans/glasses per week
     public double? WineQuantity { get; set; } // glasses per week
-
+    public Dictionary<string, object?> ExtraFields { get; set; } = new(); // for dynamic fields
+    public string Environment { get; set; } = "UAT"; // "PROD", "UAT"
 }
 
 public class RuleExecutionTrace
@@ -922,6 +925,14 @@ public class CreateDynamicFieldDto
     public string? Options { get; set; }
     public bool IsRequired { get; set; }
     public int DisplayOrder { get; set; }
+}
+
+public class UpdateDynamicFieldDto
+{
+    public required string Label { get; set; }
+    public required string Type { get; set; }
+    public string? Options { get; set; }
+    public bool IsRequired { get; set; }
 }
 
 public class DynamicFieldDto

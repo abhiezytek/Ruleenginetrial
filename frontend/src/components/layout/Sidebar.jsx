@@ -18,6 +18,7 @@ import {
   Upload,
   Users,
   FileText,
+  SquarePlus,
   LogOut,
   User
 } from 'lucide-react';
@@ -46,6 +47,7 @@ const getNavigation = (hasPermission) => {
     { name: 'Grids', href: '/grids', icon: Grid3X3 },
     { name: 'Evaluation', href: '/evaluate', icon: PlayCircle },
     { name: 'Bulk Evaluation', href: '/bulk-evaluate', icon: Upload },
+    { name: 'Dynamic Fields', href: '/dynamic-fields', icon: SquarePlus },
     { name: 'Audit Logs', href: '/audit', icon: History, permission: 'can_view_audit' },
     // { name: 'Products', href: '/products', icon: Package },
     // { name: 'Users', href: '/users', icon: Users, permission: 'can_manage_users' },

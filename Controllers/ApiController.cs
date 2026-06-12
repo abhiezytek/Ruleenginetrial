@@ -761,7 +761,8 @@ public class ApiController : ControllerBase
             .ToListAsync();
 
         // Get all enabled rules
-        var allRules = await _context.Rules.Where(r => r.IsEnabled).ToListAsync();
+        var allRules = await _context.Rules.Where(r => r.IsEnabled &&
+                r.Environment.ToLower() == proposal.Environment.ToLower()).ToListAsync();
 
         var shouldStopProcessing = false;
 
@@ -1903,6 +1904,32 @@ public class ApiController : ControllerBase
         return Ok();
     }
 
+    // ================= UPDATE =================
+    [HttpPut("dynamic/{id}")]
+    public async Task<ActionResult> UpdateDynamicField(int id, UpdateDynamicFieldDto dto)
+    {
+        var field = await _context.DynamicFields.FindAsync(id);
+
+        if (field == null)
+            return NotFound($"Dynamic field with Id {id} not found.");
+
+        var allowedTypes = new[] { "text", "number", "checkbox", "select" };
+        if (!allowedTypes.Contains(dto.Type))
+        {
+            return BadRequest("Invalid field type.");
+        }
+
+        field.Label = dto.Label;
+        field.Type = dto.Type;
+        field.Options = dto.Options;
+        field.IsRequired = dto.IsRequired;
+        field.UpdatedAt = DateTime.UtcNow;
+
+        await _context.SaveChangesAsync();
+        await LogAudit("UPDATE", "DynamicField", field.Id.ToString(), field.Slot);
+        return Ok(field);
+    }
+
 
     private RiskLoadingResult CalculateRiskLoading(ProposalData proposal)
     {
@@ -2018,7 +2045,7 @@ public class ApiController : ControllerBase
                 proposal.Height.Value);
         }
 
-        return new Dictionary<string, object?>
+        var result = new Dictionary<string, object?>
         {
             // Core fields
             ["proposal_id"] = proposal.ProposalId,
@@ -2106,6 +2133,15 @@ public class ApiController : ControllerBase
             ["fgli_has_negative_status"] = fgliHasNegativeStatus,
             ["minor_build_in_range"] = minorBuildInRange,
         };
+
+        if (proposal.ExtraFields != null)
+        {
+            foreach (var kvp in proposal.ExtraFields)
+            {
+                result[kvp.Key] = kvp.Value;
+            }
+        }
+        return result;
     }
 
     // IIB statuses that trigger a FAIL when is_negative = true (per STP010 matrix)

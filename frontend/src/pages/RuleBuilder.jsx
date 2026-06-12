@@ -16,7 +16,7 @@ import {
   SelectValue 
 } from '../components/ui/select';
 import { PageLoader } from '../components/shared/LoadingSpinner';
-import { createRule, getRule, updateRule, getStages } from '../lib/api';
+import { createRule, getRule, updateRule, getStages, getDynamicFields } from '../lib/api';
 import { 
   RULE_CATEGORIES, 
   OPERATORS, 
@@ -39,7 +39,7 @@ import {
 } from 'lucide-react';
 
 // Single condition row component
-const ConditionRow = ({ condition, onChange, onRemove, index }) => {
+const ConditionRow = ({ condition, onChange, onRemove, index, allFields }) => {
   return (
     <div 
       className="flex items-center gap-2 p-2 bg-white rounded border border-slate-200"
@@ -55,7 +55,7 @@ const ConditionRow = ({ condition, onChange, onRemove, index }) => {
           <SelectValue placeholder="Field" />
         </SelectTrigger>
         <SelectContent>
-          {AVAILABLE_FIELDS.map(field => (
+          {allFields.map(field => (
             <SelectItem key={field.value} value={field.value}>
               {field.label}
             </SelectItem>
@@ -122,7 +122,8 @@ const NestedConditionGroup = ({
   onChange, 
   onRemove, 
   depth = 0,
-  path = ''
+  path = '',
+  allFields
 }) => {
   const [isExpanded, setIsExpanded] = useState(true);
   
@@ -232,6 +233,7 @@ const NestedConditionGroup = ({
                   onRemove={() => removeItem(index)}
                   depth={depth + 1}
                   path={`${path}[${index}]`}
+                  allFields={allFields}
                 />
               ) : (
                 <ConditionRow
@@ -239,6 +241,7 @@ const NestedConditionGroup = ({
                   onChange={(newCond) => updateItem(index, newCond)}
                   onRemove={() => removeItem(index)}
                   index={index}
+                  allFields={allFields}
                 />
               )}
               
@@ -289,7 +292,7 @@ const NestedConditionGroup = ({
 };
 
 // Main Condition Builder with nested support
-const ConditionBuilder = ({ conditionGroup, onChange }) => {
+const ConditionBuilder = ({ conditionGroup, onChange, allFields }) => {
   return (
     <div className="space-y-4" data-testid="condition-builder">
       {/* Help text */}
@@ -307,6 +310,7 @@ const ConditionBuilder = ({ conditionGroup, onChange }) => {
         group={conditionGroup}
         onChange={onChange}
         depth={0}
+        allFields={allFields}
       />
 
       {/* Negate option */}
@@ -333,6 +337,7 @@ const RuleBuilder = () => {
   const [loading, setLoading] = useState(isEdit);
   const [saving, setSaving] = useState(false);
   const [stages, setStages] = useState([]);
+  const [allFields, setAllFields] = useState(AVAILABLE_FIELDS);
 
   const [formData, setFormData] = useState({
     name: '',
@@ -362,6 +367,7 @@ const RuleBuilder = () => {
 
   useEffect(() => {
     fetchStages();
+    fetchFields();
     if (isEdit) {
       fetchRule();
     }
@@ -375,6 +381,33 @@ const RuleBuilder = () => {
       console.error('Failed to fetch stages:', error);
     }
   };
+
+  
+
+const mapApiFields = (apiFields) => {
+  return apiFields.map((field) => ({
+    value: field.slot,
+    label: field.label,
+    type: field.type.toLowerCase(),
+  }));
+};
+
+const fetchFields = async () => {
+  const res = await getDynamicFields();
+  const data = res.data;
+
+  const apiFields = mapApiFields(data);
+
+  setAllFields((prev) => {
+    const existingKeys = new Set(prev.map((f) => f.value));
+
+    const newFields = apiFields.filter(
+      (f) => !existingKeys.has(f.value)
+    );
+
+    return [...prev, ...newFields];
+  });
+};
 
   const fetchRule = async () => {
     try {
@@ -610,6 +643,7 @@ const RuleBuilder = () => {
                     ...formData,
                     condition_group: newConditionGroup
                   })}
+                  allFields={allFields}
                 />
               </CardContent>
             </Card>

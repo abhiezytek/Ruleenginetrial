@@ -303,6 +303,13 @@ export const SPECIAL_CLASS = [
   { value: "keyman_insurance", label: "Keyman Insurance" },
 ]
 
+export const FIELD_TYPES = [
+  { value: "text", label: "Text" },
+  { value: "number", label: "Number" },
+  { value: "checkbox", label: "Checkbox" },
+  { value: "select", label: "Select" }
+]
+
 // Available Fields for Conditions
 export const AVAILABLE_FIELDS = [
   { value: 'applicant_age', label: 'Applicant Age', type: 'number' },

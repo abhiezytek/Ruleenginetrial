@@ -185,4 +185,10 @@ export const getAuditLogs = (params) => api.get('/audit-logs', { params });
 // Seed Data API
 export const seedData = () => api.post('/seed');
 
+// Dynamic Fields API
+export const getDynamicFields = () => api.get('/dynamic');
+export const createDynamicField = (data) => api.post('/dynamic', data);
+export const deleteDynamicField = (id) => api.delete(`/dynamic/${id}`);
+export const updateDynamicField = (id, data) => api.put(`/dynamic/${id}`, data);
+
 export default api;
